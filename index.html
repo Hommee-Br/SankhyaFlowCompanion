@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>Flow Companion</title>
+		<link href="https://unpkg.com/tabulator-tables@5.5.0/dist/css/tabulator_midnight.min.css" rel="stylesheet">
+		<script src="https://unpkg.com/bpmn-js@17.7.1/dist/bpmn-navigated-viewer.production.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+		<link href="https://cdnjs.cloudflare.com/ajax/libs/prism-themes/1.9.0/prism-dracula.min.css" rel="stylesheet" />
+		<link rel="stylesheet" href="style.css">
+	</head>
+	<body>
+		<div class="ribbon">
+			<div class="ribbon-header">
+				<h1 style="position: relative; display: inline-block; margin: 4px; padding: 2px"> Flow Companion
+					<span style=" font-size: 13px; color: #666; "> 
+						v1.9 
+					</span>
+					<span style=" position: absolute; bottom: -10px; right: 0; font-size: 13px; color: #666;"> 
+						By Alex Gerson
+					</span>
+				</h1>
+			</div>
+			<div class="ribbon-tabs">
+				<button class="tab-btn active" data-target="tab-arquivo" data-view="tabela-view">📂 Arquivo</button>
+				<button class="tab-btn" data-target="tab-agrupar" id="tabAgrupar" data-view="tabela-view" style="display:none;">🗂️ Exibição</button>
+				<button class="tab-btn" data-target="tab-lote" id="tabLote" data-view="tabela-view" style="display:none;">⚡ Edição em Lote</button>
+				<button class="tab-btn" data-target="tab-replicar" id="tabReplicar" data-view="tabela-view" style="display:none;">🔄 Replicação</button>
+				<button class="tab-btn" data-target="tab-diagrama" id="tabDiagrama" data-view="studio-view" style="display:none; margin-left: 20px; border-bottom-color: #D946EF; color: #D946EF;">👁️ Estúdio Visual</button>
+				<button class="tab-btn" data-target="tab-banco" id="tabBanco" data-view="banco-view" style="display:none; margin-left: 10px; border-bottom-color: #10B981; color: #10B981;">🗄️ Diagrama de Banco</button>
+			</div>
+			<div class="ribbon-content">
+				<div id="tab-arquivo" class="tab-pane active">
+					<div class="ribbon-group">
+						<input type="file" id="fileInput" accept=".bpmn, .xml" style="display:none;">
+						<button class="action-btn large btn-primary" onclick="document.getElementById('fileInput').click()" style="padding: 10px 20px; font-size: 14px; flex-direction: row; gap: 8px;">
+							<span>🗺️</span> Carregar Processo BPMN </button>
+						<span class="group-label">Importar Processo</span>
+					</div>
+					<div class="ribbon-group" id="grpExportar" style="display:none;">
+						<button id="downloadBtn" class="action-btn large btn-success" style="padding: 10px 20px; font-size: 14px; flex-direction: row; gap: 8px;">
+							<span>💾</span> Salvar BPMN </button>
+						<span class="group-label">Exportar</span>
+					</div>
+				</div>
+				<div id="tab-agrupar" class="tab-pane">
+					<div class="ribbon-group">
+						<div style="display: flex; gap: 6px; flex-wrap: wrap; max-width: 500px;">
+							<button class="btn-group-toggle" data-field="tipo" data-label="Tipo">Tipo</button>
+							<button class="btn-group-toggle" data-field="formulario" data-label="Tabela">Tabela</button>
+							<button class="btn-group-toggle" data-field="nomeCampo" data-label="Campo">Campo</button>
+							<button class="btn-group-toggle" data-field="tarefa" data-label="Tarefa">Tarefa</button>
+							<button class="btn-group-toggle" data-field="ordem" data-label="Ordem">Ordem</button>
+							<button class="btn-group-toggle" data-field="visivel" data-label="Visível">Visível</button>
+							<button class="btn-group-toggle" data-field="somenteLeitura" data-label="Leitura">Leitura</button>
+						</div>
+						<span class="group-label">Campos de Agrupamento</span>
+					</div>
+				</div>
+				<div id="tab-lote" class="tab-pane">
+					<div class="ribbon-group">
+						<div class="ribbon-col">
+							<input type="text" id="bulkTabela" list="listaTabelas" placeholder="🔎 Tabela (Ex: AD_FFCMCAB)" style="width: 200px;">
+							<input type="text" id="bulkCampo" list="listaCampos" placeholder="🔎 Campo Alvo..." style="width: 200px;" disabled>
+						</div>
+						<span class="group-label">Alvo</span>
+					</div>
+					<div class="ribbon-group">
+						<div class="ribbon-col">
+							<div class="ribbon-row">
+								<input type="number" id="bulkOrdem" placeholder="Seq." style="width: 60px;">
+								<input type="text" id="bulkDesc" placeholder="Descrição" style="width: 140px;">
+							</div>
+							<div class="ribbon-row" style="gap: 15px;">
+								<div style="display: flex; flex-direction: column; align-items: center; background: #1E293B; padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; position: relative; min-width: 60px;">
+									<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 5px;">
+										<label style="font-size: 11px; color: #94A3B8;">👁️ Visível</label>
+										<span id="undoBulkVisivel" onclick="window.resetBulkToggle('Visivel')" style="display:none; cursor:pointer; font-size:11px; color:#EF4444; padding: 2px;" title="Ignorar">✖</span>
+									</div>
+									<label class="switch" id="lblBulkVisivel" style="opacity: 0.4;">
+										<input type="checkbox" id="bulkVisivel" onchange="window.activateBulkToggle('Visivel')">
+										<span class="slider"></span>
+									</label>
+									<input type="hidden" id="applyBulkVisivel" value="false">
+								</div>
+								<div style="display: flex; flex-direction: column; align-items: center; background: #1E293B; padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; position: relative; min-width: 60px;">
+									<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 5px;">
+										<label style="font-size: 11px; color: #94A3B8;">🔒 Leitura</label>
+										<span id="undoBulkLeitura" onclick="window.resetBulkToggle('Leitura')" style="display:none; cursor:pointer; font-size:11px; color:#EF4444; padding: 2px;" title="Ignorar">✖</span>
+									</div>
+									<label class="switch" id="lblBulkLeitura" style="opacity: 0.4;">
+										<input type="checkbox" id="bulkLeitura" onchange="window.activateBulkToggle('Leitura')">
+										<span class="slider"></span>
+									</label>
+									<input type="hidden" id="applyBulkLeitura" value="false">
+								</div>
+								<div style="display: flex; flex-direction: column; align-items: center; background: #1E293B; padding: 6px 12px; border-radius: 6px; border: 1px solid #334155; position: relative; min-width: 60px;">
+									<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 5px;">
+										<label style="font-size: 11px; color: #94A3B8;">🔴 Obrig.</label>
+										<span id="undoBulkObrigatorio" onclick="window.resetBulkToggle('Obrigatorio')" style="display:none; cursor:pointer; font-size:11px; color:#EF4444; padding: 2px;" title="Ignorar">✖</span>
+									</div>
+									<label class="switch" id="lblBulkObrigatorio" style="opacity: 0.4;">
+										<input type="checkbox" id="bulkObrigatorio" onchange="window.activateBulkToggle('Obrigatorio')">
+										<span class="slider"></span>
+									</label>
+									<input type="hidden" id="applyBulkObrigatorio" value="false">
+								</div>
+							</div>
+						</div>
+						<span class="group-label">Novas Propriedades</span>
+					</div>
+					<div class="ribbon-group">
+						<div class="ribbon-row">
+							<button id="btnApplyBulk" class="action-btn large btn-primary">
+								<span style="font-size: 16px;">⚡</span> Aplicar </button>
+							<button id="btnRemoveBulk" class="action-btn large btn-danger">
+								<span style="font-size: 16px;">🗑️</span> Deletar </button>
+						</div>
+						<span class="group-label">Ações</span>
+					</div>
+					<div class="ribbon-group">
+						<button id="btnCleanEvents" class="action-btn large btn-warning">
+							<span style="font-size: 16px;">🧹</span> Limpar Scripts </button>
+						<span class="group-label">Manutenção Global</span>
+					</div>
+				</div>
+				<div id="tab-replicar" class="tab-pane">
+					<div class="ribbon-group">
+						<input type="text" id="repTabela" list="listaTabelas" placeholder="🔎 Tabela de Referência" style="width: 220px;">
+						<span class="group-label">Referência</span>
+					</div>
+					<div class="ribbon-group">
+						<input type="text" id="repTarefa" list="listaTarefasRep" placeholder="🔎 Tarefa de Origem..." style="width: 220px;">
+						<span class="group-label">Origem</span>
+					</div>
+					<div class="ribbon-group">
+						<div class="ribbon-row">
+							<button id="btnAutoReplicate" class="action-btn btn-magic">✨ Sugerir Completa</button>
+							<button id="btnReplicate" class="action-btn btn-purple">🚀 Clonar Estrutura</button>
+						</div>
+						<span class="group-label">Ações</span>
+					</div>
+					<div class="ribbon-group">
+						<button id="btnGlobalSyncMetadata" class="action-btn large" style="background: #059669; border: 1px solid #10B981; color: white; padding: 10px 20px; flex-direction: row; gap: 8px;">
+							<span>🧬</span> Sincronizar Tudo via Diagrama </button>
+						<span class="group-label">Inteligência de Banco (DNA)</span>
+					</div>
+				</div>
+				<div id="tab-diagrama" class="tab-pane">
+					<div class="ribbon-group">
+						<div class="studio-toggle">
+							<button class="studio-btn active" id="toggleDiagrama">🗺️ Fluxo BPMN</button>
+							<button class="studio-btn" id="toggleFormPreview">📱 Preview Form</button>
+						</div>
+						<span class="group-label">Visão</span>
+					</div>
+					<div class="ribbon-group" id="diagramControls">
+						<button class="action-btn large btn-primary" onclick="bpmnViewer.get('canvas').zoom('fit-viewport');">
+							<span style="font-size: 16px;">🎯</span> Centralizar </button>
+						<span class="group-label">Mapa</span>
+					</div>
+					<div class="ribbon-group" id="previewControls" style="display:none;">
+						<div style="display: flex; gap: 15px; align-items: center;">
+							<div style="display: flex; flex-direction: column;">
+								<label style="font-size: 11px; color:#94A3B8;">Edição:</label>
+								<select id="editModeSelect" style="background: #1E293B; border-color: #8B5CF6; color: #E2E8F0;">
+									<option value="inline">⚡ Inline / Rápida</option>
+									<option value="modal">🗔 Pop-up Completo</option>
+								</select>
+							</div>
+						</div>
+						<div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+							<label style="font-size: 11px; color: #94A3B8;">Live Preview:</label>
+							<label class="switch">
+								<input type="checkbox" id="chkHideGhostFields" onchange="window.renderFormPreview(false)">
+								<span class="slider round"></span>
+							</label>
+						</div>
+						<div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+							<label style="font-size: 11px; color: #94A3B8;">Cabeçalho:</label>
+							<div class="view-controls-group">
+								<button onclick="window.setHeaderState('expanded')" class="btn-view-toggle" title="Mostrar cabeçalho completo">Padrão</button>
+								<button onclick="window.setHeaderState('compact')" class="btn-view-toggle" title="Ocultar rastro do fluxo (Breadcrumb)">Compacto</button>
+								<button onclick="window.setHeaderState('hidden')" class="btn-view-toggle" title="Ocultar cabeçalho inteiro">Oculto</button>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div id="tab-banco" class="tab-pane">
+					<div class="ribbon-group">
+						<input type="file" id="fileMetaInput" accept=".xml, .zip" multiple style="display:none;">
+						<button class="action-btn large" onclick="document.getElementById('fileMetaInput').click()" style="background: #10B981; padding: 10px 20px; font-size: 14px; flex-direction: row; gap: 8px; color: white;">
+							<span>📦</span> Adicionar Dicionário </button>
+						<span class="group-label">Importar (.zip/.xml)</span>
+					</div>
+					<div class="ribbon-group">
+						<div class="ribbon-row">
+							<input type="text" id="searchBanco" list="listaBuscaBanco" placeholder="🔎 Filtrar Tabela/Campo..." style="width: 250px;" onkeyup="window.filtrarDiagramaBanco()">
+							<datalist id="listaBuscaBanco"></datalist>
+						</div>
+						<span class="group-label">Busca</span>
+					</div>
+				</div>
+			</div>
+		</div>
+		<datalist id="listaTabelas"></datalist>
+		<datalist id="listaCampos"></datalist>
+		<datalist id="listaTarefasRep"></datalist>
+		<div id="tabela-view" class="main-view active">
+			<div id="tabela-dados"></div>
+		</div>
+		<div id="banco-view" class="main-view" style="padding: 20px; overflow-y: auto; background-color: #0A1128;">
+			<div id="diagramaBancoContainer" style="display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start;">
+				<div id="bancoEmptyState" style="width: 100%; height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px dashed #1E293B; border-radius: 12px; margin-top: 50px;">
+					<div style="font-size: 50px; margin-bottom: 20px;">📦</div>
+					<h3 style="color: #94A3B8;">Dicionário de Dados Vazio</h3>
+					<p style="color: #64748B;">Use o botão "Adicionar Dicionário" na Ribbon acima para importar arquivos do Sankhya.</p>
+				</div>
+			</div>
+		</div>
+		<div id="studio-view" class="main-view" style="padding: 10px; gap: 10px;">
+			<div id="diagram-container" style="display: block;"></div>
+			<div id="form-preview-container" style="display: none; position: relative;">
+				<div class="preview-header" id="mainPreviewHeader">
+					<div class="preview-header-top">
+						<div style="display: flex; align-items: center; gap: 10px;">
+							<label style="color: #94A3B8; font-weight: bold;">Tarefa:</label>
+							<select id="previewTarefaSelect" style="width: 300px; font-weight: bold;" onchange="window.renderFormPreview()"></select>
+							<button id="btnRefreshPreview" class="action-btn btn-magic" onclick="window.manualRefreshPreview()" style="padding: 6px 12px; flex-direction: row; gap: 6px; background: #D946EF;" title="Recarregar dados do Preview">
+								<span>🔄</span> Atualizar </button>
+							<button class="action-btn btn-primary" onclick="window.abrirConfiguracoesTarefa()" style="padding: 6px 12px; flex-direction: row; gap: 6px;">⚙️ Editar</button>
+						</div>
+					</div>
+					<div id="flowBreadcrumb" class="flow-breadcrumb"></div>
+				</div>
+				<div class="preview-body">
+					<div id="mainFieldsArea" class="mestre-sortable-area" data-aba="__main" style="display:grid;"></div>
+					<div class="mock-tabs" id="mockTabsHeader"></div>
+					<div id="mockTabsContentArea"></div>
+				</div>
+			</div>
+		</div>
+		<div id="modalEdicaoCampo" class="modal-overlay" style="display:none;">
+			<div class="modal-box small">
+				<div class="modal-header">
+					<h3 id="editCampoTitle">Configurar Campo</h3>
+					<button class="modal-close" onclick="window.fecharModalEdicaoCampo()">✖</button>
+				</div>
+				<div class="modal-body">
+					<div class="form-group">
+						<label>Descrição do Campo (Label na tela)</label>
+						<input type="text" id="editCampoDesc">
+					</div>
+					<div class="form-group" style="margin-top: 5px;">
+						<label>Valor Padrão Inicial</label>
+						<input type="text" id="editCampoValorPadrao" placeholder="Ex: TESTE, 1, S">
+					</div>
+					<div class="form-group" style="margin-top: 5px;">
+						<label>Alocar em Aba</label>
+						<input type="text" id="editCampoAba" list="listaAbasDisponiveis" placeholder="Selecione ou digite...">
+						<datalist id="listaAbasDisponiveis"></datalist>
+						<div id="aviso-bloqueio-aba" style="display:none; color: #D946EF; font-size: 11px; margin-top: 5px; background: #2e1033; padding: 5px; border-radius: 4px;"> 💜 <b>Aviso:</b> Este é um campo de Detalhe. Você só pode movê-lo entre as sub-abas deste mesmo detalhe. </div>
+					</div>
+					<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+						<div class="toggle-group">
+							<label style="font-size: 13px;">👁️ Visível na tela?</label>
+							<label class="switch">
+								<input type="checkbox" id="editCampoVisivel">
+								<span class="slider"></span>
+							</label>
+						</div>
+						<div class="toggle-group">
+							<label style="font-size: 13px;">🔒 Somente Leitura?</label>
+							<label class="switch">
+								<input type="checkbox" id="editCampoLeitura">
+								<span class="slider"></span>
+							</label>
+						</div>
+						<div class="toggle-group">
+							<label style="font-size: 13px;">🔴 Obrigatório?</label>
+							<label class="switch">
+								<input type="checkbox" id="editCampoObg">
+								<span class="slider"></span>
+							</label>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button class="action-btn btn-purple" onclick="window.abrirEventosDoCampoAtual()">⚡ Eventos JS</button>
+					<button class="action-btn btn-success large" onclick="window.salvarModalEdicaoCampo()">💾 Salvar</button>
+				</div>
+			</div>
+		</div>
+		<div id="modalEventos" class="modal-overlay" style="display:none; z-index: 1040;">
+			<div class="modal-box">
+				<div class="modal-header" style="border-bottom: 1px solid #1f3a6e;">
+					<h3 id="modalTitle" style="color: #D946EF;">Editor de Eventos</h3>
+					<button class="modal-close" onclick="window.fecharModalEventos()">✖</button>
+				</div>
+				<div style="background: #1a1025; padding: 10px 20px; border-bottom: 1px solid #1f3a6e; display: flex; gap: 10px; align-items: center;">
+					<span style="font-size: 11px; color: #D946EF; font-weight: bold;">🧠 Helper UI:</span>
+					<select id="snippetClientSelect" style="flex-grow: 1; background: #0F172A; border: 1px solid #D946EF; color: #fbcfe8; font-size: 11px; padding: 6px; border-radius: 4px;">
+						<option value="">-- Template de Código Front-end --</option>
+					</select>
+					<button class="action-btn btn-purple" style="padding: 6px 12px; font-size: 11px;" onclick="window.injetarSnippetClient()">⚡ Injetar</button>
+				</div>
+				<div class="modal-body" id="modalBodyEvents"></div>
+				<div class="modal-footer" style="border-top: 1px solid #1f3a6e;">
+					<div style="display: flex; gap: 10px;">
+						<select id="novoEventoSelect" style="border-color: #8B5CF6; color: #E2E8F0;">
+							<option value="condicaoApresentacao">condicaoApresentacao</option>
+							<option value="eventoEntrada">eventoEntrada</option>
+							<option value="eventoSaida">eventoSaida</option>
+							<option value="eventoAlteracao">eventoAlteracao</option>
+						</select>
+						<button class="action-btn btn-purple" style="padding: 6px 12px; flex-direction: row;" onclick="window.adicionarCaixaEvento()">+ Add Evento</button>
+					</div>
+					<button class="action-btn btn-primary large" style="flex-direction: row;" onclick="window.salvarModalEventos()">💾 Salvar Script</button>
+				</div>
+			</div>
+		</div>
+		<div id="modalEventosSistema" class="modal-overlay" style="display:none; z-index: 1050;">
+			<div class="modal-box">
+				<div class="modal-header" style="border-bottom: 2px solid #10B981;">
+					<h3 id="modalSistemaTitle" style="color: #10B981;">⚙️ Configuração do Serviço</h3>
+					<button class="modal-close" onclick="window.fecharModalEventosSistema()">✖</button>
+				</div>
+				<div style="background: #020617; padding: 10px 20px; border-bottom: 1px solid #1f3a6e; display: flex; gap: 15px; align-items: center;">
+					<div style="flex: 1;">
+						<label style="font-size: 10px; color: #64748B; font-weight: bold; text-transform: uppercase;">Tipo de Serviço</label>
+						<select disabled style="width: 100%; background: #1E293B; border: 1px solid #334155; color: #94A3B8; font-size: 12px; padding: 6px; border-radius: 4px; margin-top: 4px;">
+							<option>Ação Programada</option>
+						</select>
+					</div>
+					<div style="flex: 1;">
+						<label style="font-size: 10px; color: #10B981; font-weight: bold; text-transform: uppercase;">Modo de Execução</label>
+						<select id="sistemaLinguagemSelect" onchange="window.mudarLinguagemSistema()" style="width: 100%; background: #0F172A; border: 1px solid #10B981; color: #A7F3D0; font-size: 12px; padding: 6px; border-radius: 4px; margin-top: 4px; cursor: pointer;">
+							<option value="script">Script (JS/Groove)</option>
+							<option value="java">Classe Java</option>
+							<option value="sql">Banco de Dados (SQL)</option>
+						</select>
+					</div>
+				</div>
+				<div id="painelHelperServidor" style="background: #064E3B; padding: 8px 20px; border-bottom: 1px solid #1f3a6e; display: flex; gap: 10px; align-items: center;">
+					<span style="font-size: 11px; color: #A7F3D0; font-weight: bold;">🧠 Snippets API:</span>
+					<select id="snippetServidorSelect" style="flex-grow: 1; background: #022C22; border: 1px solid #34D399; color: #A7F3D0; font-size: 11px; padding: 4px; border-radius: 4px;">
+						<option value="">-- Injetar Código Pronto --</option>
+					</select>
+					<button class="action-btn" style="background: #34D399; color: #064E3B; font-weight: bold; padding: 4px 10px; font-size: 11px;" onclick="window.injetarSnippetServidor()">⚡ Injetar</button>
+				</div>
+				<div style="display: flex; background: #0F172A; border: 1px solid #10B981; border-bottom: none; border-radius: 6px 6px 0 0; margin-top: 10px; width: fit-content;">
+					<button id="btnTabCodigoSistema" onclick="window.switchEditorSistema('codigo')" style="padding: 6px 20px; background: #10B981; color: #020617; border-radius: 4px 0 0 0; font-size: 11px;">Código</button>
+					<button id="btnTabDocSistema" onclick="window.switchEditorSistema('doc')" style="padding: 6px 20px; background: transparent; color: #10B981; border-radius: 0 4px 0 0; font-size: 11px;">Documentação</button>
+				</div>
+				<div class="modal-body" style="display: flex; flex-direction: column; padding-top: 0;">
+<div class="code-editor-container" id="editorSistemaWrapper">
+    <pre id="sistemaHighlightPre" class="language-js"><code id="sistemaHighlightCode"></code></pre>
+    <textarea id="sistemaCodigoTextarea" 
+          spellcheck="false" 
+          oninput="window.updateHighlightSistema()" 
+          onscroll="window.syncScrollSistema()"></textarea>
+</div>					<textarea id="sistemaDocTextarea" placeholder="Descreva o que este script faz..." style="display: none; flex-grow: 1; min-height: 250px; background: #022C22; border: 1px solid #10B981; color: #34D399; padding: 15px; font-family: sans-serif; font-size: 14px; border-radius: 0 6px 6px 6px; resize: none;"></textarea>
+					<div id="avisoLeituraServidor" style="display: none; color: #F59E0B; font-size: 11px; text-align: center; margin-top: 10px;"> ⚠️ Visualização de Código. A edição de Classes Java ou SQL deve ser feita na IDE. </div>
+				</div>
+				<div class="modal-footer" style="border-top: 1px solid #10B981; justify-content: flex-end;">
+					<button id="btnSalvarSistema" class="action-btn btn-primary large" style="flex-direction: row; background: #10B981; border: none; font-weight: bold;" onclick="window.salvarModalEventosSistema()">💾 Salvar Configuração</button>
+				</div>
+			</div>
+		</div>
+		<div id="sysModalOverlay" class="modal-overlay" style="display:none; z-index: 9999;">
+			<div class="modal-box small" style="width: 400px; text-align: center;">
+				<div class="modal-header" style="justify-content: center; border-bottom: 1px dashed #3B82F6;">
+					<h3 id="sysModalTitle" style="margin: 0; font-size: 18px;">Aviso</h3>
+				</div>
+				<div class="modal-body" style="padding: 25px 20px;">
+					<p id="sysModalMessage" style="margin: 0 0 15px 0; color: #E2E8F0; font-size: 15px; line-height: 1.4;"></p>
+					<input type="text" id="sysModalInput" style="display:none; width: 100%; text-align: center; font-size: 16px; padding: 10px;" autocomplete="off">
+				</div>
+				<div class="modal-footer" id="sysModalFooter" style="justify-content: center; gap: 15px; border-top: none; padding-bottom: 25px;"></div>
+			</div>
+		</div>
+		<script type="text/javascript" src="https://unpkg.com/tabulator-tables@5.5.0/dist/js/tabulator.min.js"></script>
+		<script src="scripts/main.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+	</body>
+</html>
